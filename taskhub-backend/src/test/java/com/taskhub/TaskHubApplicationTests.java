@@ -1,13 +1,12 @@
-package taskhub_backend;
+package com.taskhub;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class TaskhubBackendApplicationTests {
+class TaskHubApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
-
+    @Test
+    void contextLoads() {
+    }
 }
