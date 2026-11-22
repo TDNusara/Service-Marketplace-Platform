@@ -5,10 +5,13 @@ import com.taskhub.dto.request.RegisterRequest;
 import com.taskhub.dto.response.AuthResponse;
 import com.taskhub.dto.response.UserResponse;
 import com.taskhub.entity.User;
+import com.taskhub.entity.WorkerProfile;
 import com.taskhub.entity.enums.Role;
+import com.taskhub.entity.enums.WorkerApprovalStatus;
 import com.taskhub.exception.DuplicateResourceException;
 import com.taskhub.exception.ResourceNotFoundException;
 import com.taskhub.repository.UserRepository;
+import com.taskhub.repository.WorkerProfileRepository;
 import com.taskhub.security.jwt.JwtTokenProvider;
 import com.taskhub.service.AuthService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
+    private final WorkerProfileRepository workerProfileRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
@@ -57,7 +61,20 @@ public class AuthServiceImpl implements AuthService {
 
         User savedUser = userRepository.save(user);
 
-        // 4. Authenticate the newly registered user and generate JWT
+        // 4. If registering as WORKER, initialize a WorkerProfile with PENDING approval status
+        if (savedUser.getRole() == Role.WORKER) {
+            WorkerProfile profile = WorkerProfile.builder()
+                    .user(savedUser)
+                    .approvalStatus(WorkerApprovalStatus.PENDING)
+                    .isAvailable(true)
+                    .averageRating(0.0)
+                    .totalReviews(0)
+                    .totalCompletedOrders(0)
+                    .build();
+            workerProfileRepository.save(profile);
+        }
+
+        // 5. Authenticate the newly registered user and generate JWT
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword())
         );
@@ -78,7 +95,6 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
 
-        // Spring Security validates credentials and checks password hash with BCrypt
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword())
         );
