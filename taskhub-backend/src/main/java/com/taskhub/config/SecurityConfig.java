@@ -78,10 +78,11 @@ public class SecurityConfig {
                         // 2. Worker Self-Management (Must be declared before public /api/workers/**)
                         .requestMatchers("/api/workers/me/**").hasRole("WORKER")
 
-                        // 3. Public Read of Catalog & Approved Workers
+                        // 3. Public Read of Catalog, Workers & Reviews
                         .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/services/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/workers/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reviews/**").permitAll()
 
                         // 4. Admin Management Endpoints
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
