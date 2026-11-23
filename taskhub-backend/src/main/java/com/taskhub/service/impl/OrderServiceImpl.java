@@ -41,6 +41,7 @@ public class OrderServiceImpl implements OrderService {
     private final ServiceRepository serviceRepository;
     private final WorkerProfileRepository workerProfileRepository;
     private final WorkerServiceRepository workerServiceRepository;
+    private final RevisionRepository revisionRepository;
 
     @Override
     @Transactional
@@ -222,6 +223,14 @@ public class OrderServiceImpl implements OrderService {
 
         transitionStatus(order, OrderStatus.SUBMITTED, worker.getUser(), "Worker submitted completed work");
         order.setSubmissionNotes(notes);
+
+        // If this submission resolves a pending revision request, mark it resolved
+        revisionRepository.findTopByOrderIdAndStatusOrderByRevisionNumberDesc(orderId, com.taskhub.entity.enums.RevisionStatus.PENDING)
+                .ifPresent(rev -> {
+                    rev.setStatus(com.taskhub.entity.enums.RevisionStatus.RESOLVED);
+                    rev.setResolvedAt(LocalDateTime.now());
+                    revisionRepository.save(rev);
+                });
 
         Order updated = orderRepository.save(order);
         return mapToOrderResponse(updated);
