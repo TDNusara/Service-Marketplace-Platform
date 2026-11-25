@@ -1,0 +1,67 @@
+services:
+  # 1. PostgreSQL Database Service
+  postgres:
+    image: postgres:16-alpine
+    container_name: taskhub-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: taskhub_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: taskhub_secret_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d taskhub_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - taskhub-network
+
+  # 2. Spring Boot REST API Backend
+  backend:
+    build:
+      context: ./taskhub-backend
+      dockerfile: Dockerfile
+    container_name: taskhub-backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/taskhub_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: taskhub_secret_password
+      JWT_SECRET: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+      JWT_EXPIRATION_MS: 86400000
+      FILE_UPLOAD_DIR: /app/uploads
+    ports:
+      - "8080:8080"
+    volumes:
+      - backend_uploads:/app/uploads
+    networks:
+      - taskhub-network
+
+  # 3. React + Vite + Nginx Frontend
+  frontend:
+    build:
+      context: ./taskhub-frontend
+      dockerfile: Dockerfile
+    container_name: taskhub-frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+    networks:
+      - taskhub-network
+
+networks:
+  taskhub-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  backend_uploads:
