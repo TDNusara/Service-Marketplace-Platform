@@ -190,6 +190,10 @@ export interface Payment {
   createdAt: string;
 }
 
+export interface RevisionRequest {
+  reason: string;
+}
+
 export interface Review {
   id: number;
   orderId: number;
