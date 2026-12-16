@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { orderService } from '../../services/orderService';
 import { Order } from '../../types';
-import { Clock, CheckCircle, ListOrdered, DollarSign, ArrowRight } from 'lucide-react';
+import { formatCurrency } from '../../utils/currency';
+import { Clock, CheckCircle, ListOrdered, Banknote, ArrowRight } from 'lucide-react';
 
 export const CustomerDashboardPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -89,10 +90,10 @@ export const CustomerDashboardPage: React.FC = () => {
 
         <div className="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm">
           <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3">
-            <DollarSign className="w-5 h-5" />
+            <Banknote className="w-5 h-5" />
           </div>
           <span className="text-xs text-gray-500 font-medium">Total Spending</span>
-          <p className="text-2xl font-extrabold text-gray-900 mt-0.5">${totalSpending.toFixed(2)}</p>
+          <p className="text-2xl font-extrabold text-gray-900 mt-0.5">{formatCurrency(totalSpending)}</p>
         </div>
       </div>
 
@@ -135,7 +136,7 @@ export const CustomerDashboardPage: React.FC = () => {
                     <td className="py-3.5 px-5 text-gray-600">
                       {o.workerName ? o.workerName : <span className="italic text-gray-400">Pending Assignment</span>}
                     </td>
-                    <td className="py-3.5 px-5 font-semibold text-gray-900">${o.price.toFixed(2)}</td>
+                    <td className="py-3.5 px-5 font-semibold text-gray-900">{formatCurrency(o.price)}</td>
                     <td className="py-3.5 px-5">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${getStatusBadge(o.status)}`}>
                         {o.status}
