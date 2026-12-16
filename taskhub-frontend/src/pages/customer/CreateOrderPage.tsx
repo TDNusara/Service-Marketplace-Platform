@@ -4,6 +4,7 @@ import { catalogService } from '../../services/catalogService';
 import { workerService } from '../../services/workerService';
 import { orderService } from '../../services/orderService';
 import { Service, WorkerProfile } from '../../types';
+import { formatCurrency } from '../../utils/currency';
 import { Clock, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react';
 
 export const CreateOrderPage: React.FC = () => {
@@ -97,7 +98,7 @@ export const CreateOrderPage: React.FC = () => {
             <option value="">-- Choose a Service --</option>
             {services.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.title} ({s.categoryName}) — ${s.basePrice.toFixed(2)}
+                {s.title} ({s.categoryName}) — {formatCurrency(s.basePrice)}
               </option>
             ))}
           </select>
@@ -116,7 +117,7 @@ export const CreateOrderPage: React.FC = () => {
                 <Clock className="w-3.5 h-3.5 text-blue-600" />
                 {selectedService.deliveryTimeDays} days delivery
               </span>
-              <span className="text-lg font-extrabold text-blue-700">${selectedService.basePrice.toFixed(2)}</span>
+              <span className="text-lg font-extrabold text-blue-700">{formatCurrency(selectedService.basePrice)}</span>
             </div>
           </div>
         )}
