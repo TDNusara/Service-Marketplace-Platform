@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { catalogService } from '../services/catalogService';
 import { Category, Service } from '../types';
+import { formatCurrency } from '../utils/currency';
 import { Search, Filter, Clock, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export const ServicesPage: React.FC = () => {
@@ -115,14 +116,14 @@ export const ServicesPage: React.FC = () => {
         {/* Price Inputs */}
         <input
           type="number"
-          placeholder="Min $"
+          placeholder="Min Rs"
           defaultValue={minPrice || ''}
           onBlur={(e) => updateParam('minPrice', e.target.value)}
           className="w-24 text-sm bg-gray-50 border border-gray-300 rounded-lg px-3 py-1.5"
         />
         <input
           type="number"
-          placeholder="Max $"
+          placeholder="Max Rs"
           defaultValue={maxPrice || ''}
           onBlur={(e) => updateParam('maxPrice', e.target.value)}
           className="w-24 text-sm bg-gray-50 border border-gray-300 rounded-lg px-3 py-1.5"
@@ -181,7 +182,7 @@ export const ServicesPage: React.FC = () => {
                     <Clock className="w-3.5 h-3.5" />
                     <span>{service.deliveryTimeDays} days delivery</span>
                   </div>
-                  <span className="text-xl font-bold text-gray-900">${service.basePrice.toFixed(2)}</span>
+                  <span className="text-xl font-bold text-gray-900">{formatCurrency(service.basePrice)}</span>
                 </div>
                 <Link
                   to={`/customer/orders/create?serviceId=${service.id}`}
