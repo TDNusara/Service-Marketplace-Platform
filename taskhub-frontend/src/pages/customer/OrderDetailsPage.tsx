@@ -6,6 +6,7 @@ import { fileService, revisionService } from '../../services/fileService';
 import { paymentService } from '../../services/paymentService';
 import { reviewService } from '../../services/reviewService';
 import { OrderDetails, OrderFile, Revision, Payment } from '../../types';
+import { formatCurrency } from '../../utils/currency';
 import {
   Clock,
   CheckCircle,
@@ -195,7 +196,7 @@ export const OrderDetailsPage: React.FC = () => {
 
         <div className="text-right">
           <span className="text-xs text-gray-500 block">Order Total</span>
-          <span className="text-2xl font-black text-gray-900">${order.price.toFixed(2)}</span>
+          <span className="text-2xl font-black text-gray-900">{formatCurrency(order.price)}</span>
           <div className="mt-1">
             {payment?.paymentStatus === 'PAID' ? (
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
@@ -341,7 +342,7 @@ export const OrderDetailsPage: React.FC = () => {
                     onClick={() => setShowPayModal(true)}
                     className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-500/20 flex items-center justify-center gap-2"
                   >
-                    <CreditCard className="w-4 h-4" /> Pay ${order.price.toFixed(2)}
+                    <CreditCard className="w-4 h-4" /> Pay {formatCurrency(order.price)}
                   </button>
                 )}
 
@@ -464,7 +465,7 @@ export const OrderDetailsPage: React.FC = () => {
               <h3 className="font-bold text-gray-900 text-lg">Checkout Order</h3>
               <button onClick={() => setShowPayModal(false)}><XCircle className="w-5 h-5 text-gray-400" /></button>
             </div>
-            <p className="text-sm text-gray-600">Simulate payment via TaskHub Sandbox Test Gateway for ${order.price.toFixed(2)}.</p>
+            <p className="text-sm text-gray-600">Simulate payment via TaskHub Sandbox Test Gateway for {formatCurrency(order.price)}.</p>
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800">
               <strong>Sandbox Demo Mode:</strong> Uses mock payment authorization. No real money is charged.
             </div>
@@ -472,7 +473,7 @@ export const OrderDetailsPage: React.FC = () => {
               onClick={handlePayment}
               className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-md"
             >
-              Confirm Test Payment (${order.price.toFixed(2)})
+              Confirm Test Payment ({formatCurrency(order.price)})
             </button>
           </div>
         </div>
