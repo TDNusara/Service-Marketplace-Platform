@@ -120,10 +120,11 @@ public class ReviewServiceImpl implements ReviewService {
         WorkerProfile worker = workerProfileRepository.findById(workerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Worker not found with id: " + workerId));
 
-        Double avgRating = reviewRepository.calculateAverageRatingForWorker(workerId);
+        Double rawAvg = reviewRepository.calculateAverageRatingForWorker(workerId);
+        double avgRating = rawAvg != null ? Math.round(rawAvg * 10.0) / 10.0 : 0.0;
         Integer reviewCount = reviewRepository.countReviewsForWorker(workerId);
 
-        worker.setAverageRating(avgRating != null ? avgRating : 0.0);
+        worker.setAverageRating(avgRating);
         worker.setTotalReviews(reviewCount != null ? reviewCount : 0);
         workerProfileRepository.save(worker);
 
