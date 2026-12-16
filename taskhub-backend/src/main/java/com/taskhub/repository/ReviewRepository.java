@@ -19,7 +19,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     Page<Review> findByWorkerId(Long workerProfileId, Pageable pageable);
 
-    @Query("SELECT COALESCE(ROUND(CAST(AVG(r.rating) AS numeric), 1), 0.0) FROM Review r WHERE r.worker.id = :workerId")
+    @Query("SELECT COALESCE(AVG(r.rating), 0.0) FROM Review r WHERE r.worker.id = :workerId")
     Double calculateAverageRatingForWorker(@Param("workerId") Long workerId);
 
     @Query("SELECT COUNT(r) FROM Review r WHERE r.worker.id = :workerId")
