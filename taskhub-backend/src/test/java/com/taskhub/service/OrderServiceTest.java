@@ -113,8 +113,16 @@ class OrderServiceTest {
     @Test
     @DisplayName("Should approve work and transition SUBMITTED order to COMPLETED")
     void approveWork_success() {
+        User workerUser = User.builder()
+                .id(20L)
+                .fullName("David Worker")
+                .email("david@example.com")
+                .role(Role.WORKER)
+                .build();
+
         WorkerProfile worker = WorkerProfile.builder()
                 .id(2L)
+                .user(workerUser)
                 .totalCompletedOrders(5)
                 .build();
         order.setWorker(worker);
