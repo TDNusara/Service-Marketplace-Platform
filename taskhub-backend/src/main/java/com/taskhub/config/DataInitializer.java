@@ -122,42 +122,42 @@ public class DataInitializer implements CommandLineRunner {
         Service bugFix = createService(
                 "Full-Stack React & Spring Boot Bug Fix",
                 "Diagnose and fix frontend TypeScript/React or backend Spring Boot/PostgreSQL bugs with clean tests.",
-                "45.00", 2, devCategory
+                "4500.00", 2, devCategory
         );
         Service landingPage = createService(
                 "Responsive Business Landing Page",
                 "Modern Tailwind CSS + React landing page tailored for mobile and desktop conversion.",
-                "120.00", 5, devCategory
+                "25000.00", 5, devCategory
         );
         Service logoDesign = createService(
                 "Modern Brand Logo & Identity Kit",
                 "Custom minimalist vector logo with color palette, typography guide, and social assets.",
-                "65.00", 3, designCategory
+                "8500.00", 3, designCategory
         );
         createService(
                 "Mobile App UI Wireframe & Prototype",
                 "Interactive multi-screen mobile UI design ready for developer handoff.",
-                "150.00", 6, designCategory
+                "30000.00", 6, designCategory
         );
         createService(
                 "Technical Documentation & API Guide",
                 "Clear README, architecture overview, and OpenAPI endpoint guides for your software project.",
-                "55.00", 3, writingCategory
+                "7500.00", 3, writingCategory
         );
         createService(
                 "Research Paper Proofreading & Formatting",
                 "Grammar, clarity, citation consistency, and academic formatting review.",
-                "35.00", 2, writingCategory
+                "5000.00", 2, writingCategory
         );
         createService(
                 "Website SEO Audit & Speed Optimization",
                 "Comprehensive Core Web Vitals review, metadata tuning, and actionable ranking checklist.",
-                "75.00", 4, marketingCategory
+                "12000.00", 4, marketingCategory
         );
         createService(
                 "Social Media Content & Campaign Pack",
                 "Coordinated launch copy and visual templates for multi-channel promotion.",
-                "80.00", 5, marketingCategory
+                "15000.00", 5, marketingCategory
         );
 
         // Link starter services to demo worker David Miller if present
@@ -165,7 +165,7 @@ public class DataInitializer implements CommandLineRunner {
                 .flatMap(user -> workerProfileRepository.findByUserId(user.getId()))
                 .ifPresent(worker -> {
                     linkWorkerService(worker, bugFix, null);
-                    linkWorkerService(worker, landingPage, new BigDecimal("110.00"));
+                    linkWorkerService(worker, landingPage, new BigDecimal("22500.00"));
                     linkWorkerService(worker, logoDesign, null);
                 });
 
