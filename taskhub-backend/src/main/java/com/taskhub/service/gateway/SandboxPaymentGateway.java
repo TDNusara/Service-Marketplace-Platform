@@ -57,7 +57,7 @@ public class SandboxPaymentGateway implements PaymentGateway {
                 .successful(true)
                 .transactionId(refundTxnId)
                 .amount(amount)
-                .currency("USD")
+                .currency("LKR")
                 .message("Refund of " + amount + " processed successfully. Reason: " + reason)
                 .rawGatewayResponse("{\"status\":\"REFUNDED\",\"originalTxn\":\"" + transactionId + "\"}")
                 .build();
