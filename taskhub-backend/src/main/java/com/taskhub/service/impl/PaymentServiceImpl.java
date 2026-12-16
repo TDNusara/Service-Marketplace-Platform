@@ -70,7 +70,7 @@ public class PaymentServiceImpl implements PaymentService {
         PaymentGatewayRequest gatewayRequest = PaymentGatewayRequest.builder()
                 .orderNumber(order.getOrderNumber())
                 .amount(order.getPrice())
-                .currency("USD")
+                .currency("LKR")
                 .paymentMethod(request.getPaymentMethod())
                 .customerEmail(customerEmail)
                 .cardNumber(request.getCardNumber())
@@ -86,7 +86,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .order(order)
                 .customer(customer)
                 .amount(order.getPrice())
-                .currency("USD")
+                .currency("LKR")
                 .paymentMethod(request.getPaymentMethod())
                 .build()
         );
