@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { workerService } from '../../services/workerService';
 import { catalogService } from '../../services/catalogService';
 import { WorkerService as WS, Service } from '../../types';
+import { formatCurrency } from '../../utils/currency';
 import { Plus, Trash2, CheckCircle2, Hammer } from 'lucide-react';
 
 export const WorkerServicesPage: React.FC = () => {
@@ -94,7 +95,7 @@ export const WorkerServicesPage: React.FC = () => {
               <option value="">-- Choose Marketplace Service --</option>
               {catalogServices.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.title} ({s.categoryName}) — Platform Base: ${s.basePrice.toFixed(2)}
+                  {s.title} ({s.categoryName}) — Platform Base: {formatCurrency(s.basePrice)}
                 </option>
               ))}
             </select>
@@ -104,7 +105,7 @@ export const WorkerServicesPage: React.FC = () => {
             <input
               type="number"
               step="0.01"
-              placeholder="Custom Rate $ (Optional)"
+              placeholder="Custom Rate Rs (Optional)"
               value={customPrice}
               onChange={(e) => setCustomPrice(e.target.value)}
               className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm"
@@ -148,9 +149,9 @@ export const WorkerServicesPage: React.FC = () => {
                 <div className="flex items-center gap-6">
                   <div className="text-right">
                     <span className="text-xs text-gray-400 block">Your Price</span>
-                    <span className="text-lg font-bold text-gray-900">${ws.effectivePrice.toFixed(2)}</span>
+                    <span className="text-lg font-bold text-gray-900">{formatCurrency(ws.effectivePrice)}</span>
                     {ws.customPrice && (
-                      <span className="text-[10px] text-gray-400 block">(Base: ${ws.basePrice.toFixed(2)})</span>
+                      <span className="text-[10px] text-gray-400 block">(Base: {formatCurrency(ws.basePrice)})</span>
                     )}
                   </div>
 
