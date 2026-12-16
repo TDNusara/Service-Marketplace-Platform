@@ -42,7 +42,7 @@ public class Payment extends BaseEntity {
 
     @Builder.Default
     @Column(nullable = false, length = 10)
-    private String currency = "USD";
+    private String currency = "LKR";
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 30)
