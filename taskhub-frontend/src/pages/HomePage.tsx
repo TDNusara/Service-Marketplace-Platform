@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { catalogService } from '../services/catalogService';
 import { Category, Service } from '../types';
+import { formatCurrency } from '../utils/currency';
 import { ArrowRight, CheckCircle2, Shield, Star, Zap, Search } from 'lucide-react';
 
 export const HomePage: React.FC = () => {
@@ -165,7 +166,7 @@ export const HomePage: React.FC = () => {
                 <div className="pt-6 border-t border-gray-100 flex items-center justify-between mt-4">
                   <div>
                     <span className="text-xs text-gray-600 block">Starting at</span>
-                    <span className="text-xl font-bold text-gray-900">${serv.basePrice.toFixed(2)}</span>
+                    <span className="text-xl font-bold text-gray-900">{formatCurrency(serv.basePrice)}</span>
                   </div>
                   <Link
                     to={`/customer/orders/create?serviceId=${serv.id}`}
