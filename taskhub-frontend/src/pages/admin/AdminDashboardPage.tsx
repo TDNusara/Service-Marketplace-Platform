@@ -4,6 +4,7 @@ import { catalogService } from '../../services/catalogService';
 import { orderService } from '../../services/orderService';
 import { paymentService } from '../../services/paymentService';
 import { WorkerProfile, Category, Service, Order, Payment, WorkerApprovalStatus } from '../../types';
+import { formatCurrency } from '../../utils/currency';
 import {
   Users,
   ShieldCheck,
@@ -15,7 +16,7 @@ import {
   X,
   Plus,
   Trash2,
-  DollarSign
+  Banknote
 } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -174,10 +175,10 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div className="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm">
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
-            <DollarSign className="w-5 h-5" />
+            <Banknote className="w-5 h-5" />
           </div>
           <span className="text-xs text-gray-500 font-medium">Processed Revenue</span>
-          <p className="text-2xl font-extrabold text-gray-900 mt-0.5">${platformRevenue.toFixed(2)}</p>
+          <p className="text-2xl font-extrabold text-gray-900 mt-0.5">{formatCurrency(platformRevenue)}</p>
         </div>
       </div>
 
@@ -355,7 +356,7 @@ export const AdminDashboardPage: React.FC = () => {
                 type="number"
                 step="0.01"
                 required
-                placeholder="Base Price ($)"
+                placeholder="Base Price (Rs)"
                 value={newServPrice}
                 onChange={(e) => setNewServPrice(e.target.value)}
                 className="p-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm"
@@ -387,7 +388,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <div>
                   <span className="text-[10px] font-bold uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{s.categoryName}</span>
                   <h4 className="font-bold text-gray-900 text-sm mt-1">{s.title}</h4>
-                  <p className="text-xs text-gray-500">${s.basePrice.toFixed(2)} • {s.deliveryTimeDays} days turnaround</p>
+                  <p className="text-xs text-gray-500">{formatCurrency(s.basePrice)} • {s.deliveryTimeDays} days turnaround</p>
                 </div>
                 <button
                   onClick={() => catalogService.deleteService(s.id).then(loadAll)}
@@ -479,7 +480,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <td className="py-3.5 px-5 font-mono text-xs font-semibold text-gray-600">{p.transactionId}</td>
                     <td className="py-3.5 px-5 text-xs text-blue-600">{p.orderNumber}</td>
                     <td className="py-3.5 px-5 text-xs text-gray-800">{p.customerName}</td>
-                    <td className="py-3.5 px-5 font-bold text-gray-900">${p.amount.toFixed(2)}</td>
+                    <td className="py-3.5 px-5 font-bold text-gray-900">{formatCurrency(p.amount)}</td>
                     <td className="py-3.5 px-5">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                         p.paymentStatus === 'PAID' ? 'bg-emerald-100 text-emerald-800' :
