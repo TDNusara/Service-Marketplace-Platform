@@ -1,5 +1,5 @@
 import api from './api';
-import { ApiResponse, PageResponse, Payment, PaymentStatus, PaymentMethod } from '../types';
+import { ApiResponse, PageResponse, PayHereCheckoutInit, Payment, PaymentStatus, PaymentMethod } from '../types';
 
 export const paymentService = {
   async checkout(data: {
@@ -17,6 +17,16 @@ export const paymentService = {
 
   async getMyPayments(params?: { page?: number; size?: number }) {
     const response = await api.get<ApiResponse<PageResponse<Payment>>>('/payments/my-payments', { params });
+    return response.data;
+  },
+
+  async initPayHere(orderId: number) {
+    const response = await api.post<ApiResponse<PayHereCheckoutInit>>(`/payments/payhere/init/${orderId}`);
+    return response.data;
+  },
+
+  async confirmPayHereSandbox(orderId: number) {
+    const response = await api.post<ApiResponse<Payment>>(`/payments/payhere/confirm/${orderId}`);
     return response.data;
   },
 
