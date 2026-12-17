@@ -6,6 +6,7 @@ import { orderService } from '../../services/orderService';
 import { paymentService } from '../../services/paymentService';
 import { WorkerProfile, Category, Service, Order, Payment, WorkerApprovalStatus } from '../../types';
 import { formatCurrency } from '../../utils/currency';
+import { ActionDialogConfig, ActionDialogModal } from '../../components/ActionDialogModal';
 import {
   Users,
   ShieldCheck,
@@ -17,7 +18,8 @@ import {
   X,
   Plus,
   Trash2,
-  Banknote
+  Banknote,
+  AlertCircle
 } from 'lucide-react';
 
 type AdminTab = 'WORKERS' | 'CATEGORIES' | 'SERVICES' | 'ORDERS' | 'PAYMENTS';
@@ -71,6 +73,8 @@ export const AdminDashboardPage: React.FC = () => {
   // Assign worker modal state
   const [assignOrderId, setAssignOrderId] = useState<number | null>(null);
   const [assignWorkerId, setAssignWorkerId] = useState<string>('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [dialogConfig, setDialogConfig] = useState<ActionDialogConfig | null>(null);
 
   const loadAll = async () => {
     try {
@@ -98,25 +102,49 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Worker approval action
   const handleApproval = async (id: number, status: WorkerApprovalStatus) => {
-    const reason = status === 'REJECTED' ? window.prompt('Enter rejection reason:') || 'Profile does not meet criteria' : undefined;
+    setActionError(null);
+    if (status === 'REJECTED') {
+      setDialogConfig({
+        mode: 'prompt',
+        title: 'Reject Worker Application',
+        description: 'Provide a clear reason for rejecting this worker profile.',
+        inputLabel: 'Rejection Reason',
+        inputPlaceholder: 'Profile does not meet criteria...',
+        defaultValue: 'Profile does not meet criteria',
+        required: true,
+        confirmLabel: 'Reject Worker',
+        variant: 'danger',
+        onConfirm: async (reason) => {
+          try {
+            await workerService.updateWorkerApproval(id, { status, rejectionReason: reason });
+            loadAll();
+          } catch (err: any) {
+            setActionError(err.response?.data?.message || 'Action failed');
+          }
+        },
+      });
+      return;
+    }
+
     try {
-      await workerService.updateWorkerApproval(id, { status, rejectionReason: reason });
+      await workerService.updateWorkerApproval(id, { status });
       loadAll();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Action failed');
+      setActionError(err.response?.data?.message || 'Action failed');
     }
   };
 
   // Category create action
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
+    setActionError(null);
     try {
       await catalogService.createCategory({ name: newCatName, description: newCatDesc });
       setNewCatName('');
       setNewCatDesc('');
       loadAll();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to create category');
+      setActionError(err.response?.data?.message || 'Failed to create category');
     }
   };
 
@@ -124,6 +152,7 @@ export const AdminDashboardPage: React.FC = () => {
   const handleCreateService = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newServCatId) return;
+    setActionError(null);
 
     try {
       await catalogService.createService({
@@ -138,32 +167,46 @@ export const AdminDashboardPage: React.FC = () => {
       setNewServPrice('');
       loadAll();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to create service');
+      setActionError(err.response?.data?.message || 'Failed to create service');
     }
   };
 
   // Assign worker action
   const handleAssignWorker = async () => {
     if (!assignOrderId || !assignWorkerId) return;
+    setActionError(null);
     try {
       await orderService.assignWorker(assignOrderId, { workerProfileId: Number(assignWorkerId) });
       setAssignOrderId(null);
       setAssignWorkerId('');
       loadAll();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Assignment failed');
+      setActionError(err.response?.data?.message || 'Assignment failed');
     }
   };
 
   // Refund action
-  const handleRefund = async (paymentId: number) => {
-    const reason = window.prompt('Enter refund reason:') || 'Admin processed refund';
-    try {
-      await paymentService.refundPayment(paymentId, reason);
-      loadAll();
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Refund failed');
-    }
+  const handleRefund = (paymentId: number) => {
+    setActionError(null);
+    setDialogConfig({
+      mode: 'prompt',
+      title: 'Refund Customer Payment',
+      description: 'Enter the reason for processing this sandbox refund.',
+      inputLabel: 'Refund Reason',
+      inputPlaceholder: 'Admin processed refund...',
+      defaultValue: 'Admin processed refund',
+      required: true,
+      confirmLabel: 'Confirm Refund',
+      variant: 'danger',
+      onConfirm: async (reason) => {
+        try {
+          await paymentService.refundPayment(paymentId, reason);
+          loadAll();
+        } catch (err: any) {
+          setActionError(err.response?.data?.message || 'Refund failed');
+        }
+      },
+    });
   };
 
   const pendingWorkers = workers.filter((w) => w.approvalStatus === 'PENDING').length;
@@ -175,6 +218,13 @@ export const AdminDashboardPage: React.FC = () => {
         <h1 className="text-3xl font-extrabold text-gray-900">TaskHub Admin Console</h1>
         <p className="text-sm text-gray-600 mt-1">Platform administration, approvals, catalog, and financial monitoring</p>
       </div>
+
+      {actionError && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -575,6 +625,8 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ActionDialogModal config={dialogConfig} onClose={() => setDialogConfig(null)} />
     </div>
   );
 };
