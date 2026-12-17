@@ -15,6 +15,8 @@ import { RegisterPage } from './pages/RegisterPage';
 
 // Customer pages
 import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
+import { CustomerOrdersPage } from './pages/customer/CustomerOrdersPage';
+import { CustomerPaymentsPage } from './pages/customer/CustomerPaymentsPage';
 import { CreateOrderPage } from './pages/customer/CreateOrderPage';
 import { OrderDetailsPage } from './pages/customer/OrderDetailsPage';
 
@@ -50,8 +52,8 @@ export const App: React.FC = () => {
               <Route element={<ProtectedRoute allowedRoles={['CUSTOMER']} />}>
                 <Route element={<DashboardLayout />}>
                   <Route path="/customer/dashboard" element={<CustomerDashboardPage />} />
-                  <Route path="/customer/orders" element={<CustomerDashboardPage />} />
-                  <Route path="/customer/payments" element={<CustomerDashboardPage />} />
+                  <Route path="/customer/orders" element={<CustomerOrdersPage />} />
+                  <Route path="/customer/payments" element={<CustomerPaymentsPage />} />
                 </Route>
                 <Route path="/customer/orders/create" element={<CreateOrderPage />} />
               </Route>
