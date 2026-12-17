@@ -4,6 +4,7 @@ import { orderService } from '../../services/orderService';
 import { Order, OrderStatus } from '../../types';
 import { formatCurrency } from '../../utils/currency';
 import { getOrderStatusBadge } from '../../utils/orderStatus';
+import { ActionDialogConfig, ActionDialogModal } from '../../components/ActionDialogModal';
 import { AlertCircle, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 
 const STATUS_FILTERS: { label: string; value: OrderStatus | 'ALL' }[] = [
@@ -27,6 +28,7 @@ export const WorkerAssignmentsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
+  const [dialogConfig, setDialogConfig] = useState<ActionDialogConfig | null>(null);
 
   const loadAssignments = async () => {
     setIsLoading(true);
@@ -54,20 +56,39 @@ export const WorkerAssignmentsPage: React.FC = () => {
   }, [statusFilter, page]);
 
   const handleAction = async (orderId: number, action: 'accept' | 'reject' | 'start') => {
+    if (action === 'reject') {
+      setDialogConfig({
+        mode: 'prompt',
+        title: 'Decline Order Assignment',
+        description: 'Provide a reason for declining so an admin can reassign this order.',
+        inputLabel: 'Decline Reason',
+        inputPlaceholder: 'Reason for declining this assignment...',
+        required: true,
+        confirmLabel: 'Decline Assignment',
+        variant: 'danger',
+        onConfirm: async (reason) => {
+          setError(null);
+          setBusyOrderId(orderId);
+          try {
+            await orderService.rejectOrder(orderId, reason);
+            await loadAssignments();
+          } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to decline assignment.');
+          } finally {
+            setBusyOrderId(null);
+          }
+        },
+      });
+      return;
+    }
+
     setError(null);
     setBusyOrderId(orderId);
     try {
       if (action === 'accept') {
         await orderService.acceptOrder(orderId);
-      } else if (action === 'start') {
-        await orderService.startWork(orderId);
       } else {
-        const reason = window.prompt('Reason for declining this assignment:');
-        if (!reason) {
-          setBusyOrderId(null);
-          return;
-        }
-        await orderService.rejectOrder(orderId, reason);
+        await orderService.startWork(orderId);
       }
       await loadAssignments();
     } catch (err: any) {
@@ -259,6 +280,8 @@ export const WorkerAssignmentsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <ActionDialogModal config={dialogConfig} onClose={() => setDialogConfig(null)} />
     </div>
   );
 };
