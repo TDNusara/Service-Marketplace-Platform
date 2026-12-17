@@ -50,7 +50,30 @@ export const DashboardLayout: React.FC = () => {
   const links = getLinks();
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 flex">
+    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 flex flex-col md:flex-row">
+      {/* Mobile Navigation */}
+      <div className="md:hidden bg-white border-b border-gray-200 px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
+        {links.map((link) => {
+          const Icon = link.icon;
+          return (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              className={({ isActive }) =>
+                `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  isActive
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`
+              }
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{link.label}</span>
+            </NavLink>
+          );
+        })}
+      </div>
+
       {/* Sidebar */}
       <aside className="w-64 bg-white border-r border-gray-200 hidden md:block py-6 px-4">
         <div className="mb-6 px-3">
