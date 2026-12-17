@@ -14,7 +14,7 @@ export type OrderStatus =
 
 export type WorkerApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
-export type PaymentMethod = 'CREDIT_CARD' | 'DEBIT_CARD' | 'PAYPAL_SANDBOX' | 'WALLET_SANDBOX';
+export type PaymentMethod = 'PAYHERE_SANDBOX' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'PAYPAL_SANDBOX' | 'WALLET_SANDBOX';
 export type FileCategory = 'REQUIREMENT' | 'DELIVERABLE';
 export type RevisionStatus = 'PENDING' | 'RESOLVED';
 
@@ -188,6 +188,27 @@ export interface Payment {
   refundedAt?: string;
   failureReason?: string;
   createdAt: string;
+}
+
+export interface PayHereCheckoutInit {
+  configured: boolean;
+  sandbox: boolean;
+  merchantId?: string;
+  returnUrl?: string;
+  cancelUrl?: string;
+  notifyUrl?: string;
+  orderId: string;
+  items: string;
+  currency: string;
+  amount: string;
+  hash?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  country?: string;
 }
 
 export interface RevisionRequest {
