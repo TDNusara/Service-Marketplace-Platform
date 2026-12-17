@@ -4,14 +4,17 @@ import { orderService } from '../../services/orderService';
 import { workerService } from '../../services/workerService';
 import { Order, WorkerProfile } from '../../types';
 import { formatCurrency } from '../../utils/currency';
+import { getOrderStatusBadge } from '../../utils/orderStatus';
 import { Clock, CheckCircle, ListOrdered, Banknote, Star, AlertCircle } from 'lucide-react';
 
 export const WorkerDashboardPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [profile, setProfile] = useState<WorkerProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
+    setError(null);
     try {
       const [ordersRes, profRes] = await Promise.all([
         orderService.getMyOrdersAsWorker({ size: 50 }),
@@ -19,8 +22,9 @@ export const WorkerDashboardPage: React.FC = () => {
       ]);
       if (ordersRes.success) setOrders(ordersRes.data.content);
       if (profRes.success) setProfile(profRes.data);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load worker dashboard', err);
+      setError(err.response?.data?.message || 'Failed to load worker dashboard data.');
     } finally {
       setIsLoading(false);
     }
@@ -55,6 +59,13 @@ export const WorkerDashboardPage: React.FC = () => {
           <div>
             <strong>Profile Not Approved:</strong> {profile.rejectionReason || 'Please update your qualifications and resubmit.'}
           </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 flex items-center gap-3 text-red-700 text-sm">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -153,7 +164,7 @@ export const WorkerDashboardPage: React.FC = () => {
                     <td className="py-3.5 px-5 text-gray-600">{o.customerName}</td>
                     <td className="py-3.5 px-5 font-semibold text-gray-900">{formatCurrency(o.price)}</td>
                     <td className="py-3.5 px-5">
-                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${getOrderStatusBadge(o.status)}`}>
                         {o.status}
                       </span>
                     </td>
