@@ -71,8 +71,9 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
-                        // 1. Public Authentication, Test & Swagger UI Documentation endpoints
+                        // 1. Public Authentication, Payment Webhooks, Test & Swagger UI Documentation endpoints
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/payments/payhere/notify").permitAll()
                         .requestMatchers("/api/test/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
