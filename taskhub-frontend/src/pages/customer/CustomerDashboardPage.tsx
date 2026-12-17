@@ -3,48 +3,34 @@ import { Link } from 'react-router-dom';
 import { orderService } from '../../services/orderService';
 import { Order } from '../../types';
 import { formatCurrency } from '../../utils/currency';
-import { Clock, CheckCircle, ListOrdered, Banknote, ArrowRight } from 'lucide-react';
+import { getOrderStatusBadge } from '../../utils/orderStatus';
+import { Clock, CheckCircle, ListOrdered, Banknote, ArrowRight, AlertCircle } from 'lucide-react';
 
 export const CustomerDashboardPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    orderService.getMyOrdersAsCustomer({ size: 20 }).then((res) => {
-      if (res.success) setOrders(res.data.content);
-      setIsLoading(false);
-    });
+    orderService
+      .getMyOrdersAsCustomer({ size: 20 })
+      .then((res) => {
+        if (res.success && res.data) setOrders(res.data.content);
+      })
+      .catch((err: any) => {
+        setError(err.response?.data?.message || 'Failed to load your orders.');
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
   }, []);
 
   const totalOrders = orders.length;
-  const pendingOrders = orders.filter((o) => o.status === 'PENDING' || o.status === 'ASSIGNED').length;
   const activeOrders = orders.filter((o) => o.status === 'ACCEPTED' || o.status === 'IN_PROGRESS' || o.status === 'SUBMITTED').length;
   const completedOrders = orders.filter((o) => o.status === 'COMPLETED').length;
   const totalSpending = orders
     .filter((o) => o.status === 'COMPLETED')
     .reduce((sum, o) => sum + (o.price || 0), 0);
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'PENDING':
-        return 'bg-amber-100 text-amber-800';
-      case 'ASSIGNED':
-      case 'ACCEPTED':
-        return 'bg-blue-100 text-blue-800';
-      case 'IN_PROGRESS':
-        return 'bg-purple-100 text-purple-800';
-      case 'SUBMITTED':
-        return 'bg-indigo-100 text-indigo-800';
-      case 'REVISION_REQUESTED':
-        return 'bg-orange-100 text-orange-800';
-      case 'COMPLETED':
-        return 'bg-emerald-100 text-emerald-800';
-      case 'CANCELLED':
-        return 'bg-gray-100 text-gray-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
 
   return (
     <div className="space-y-8">
@@ -97,6 +83,13 @@ export const CustomerDashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <div className="flex items-center gap-2 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {/* Orders Table */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="p-5 border-b border-gray-100 flex justify-between items-center">
@@ -138,7 +131,7 @@ export const CustomerDashboardPage: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-5 font-semibold text-gray-900">{formatCurrency(o.price)}</td>
                     <td className="py-3.5 px-5">
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${getStatusBadge(o.status)}`}>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${getOrderStatusBadge(o.status)}`}>
                         {o.status}
                       </span>
                     </td>
