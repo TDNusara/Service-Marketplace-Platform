@@ -3,11 +3,13 @@ package com.taskhub.service.impl;
 import com.taskhub.dto.request.PaymentCheckoutRequest;
 import com.taskhub.dto.request.RefundRequest;
 import com.taskhub.dto.response.PageResponse;
+import com.taskhub.dto.response.PayHereCheckoutInitResponse;
 import com.taskhub.dto.response.PaymentResponse;
 import com.taskhub.entity.Order;
 import com.taskhub.entity.Payment;
 import com.taskhub.entity.User;
 import com.taskhub.entity.enums.OrderStatus;
+import com.taskhub.entity.enums.PaymentMethod;
 import com.taskhub.entity.enums.PaymentStatus;
 import com.taskhub.entity.enums.Role;
 import com.taskhub.exception.InvalidOrderStatusException;
@@ -16,11 +18,13 @@ import com.taskhub.repository.OrderRepository;
 import com.taskhub.repository.PaymentRepository;
 import com.taskhub.repository.UserRepository;
 import com.taskhub.service.PaymentService;
+import com.taskhub.service.gateway.PayHereHashUtil;
 import com.taskhub.service.gateway.PaymentGateway;
 import com.taskhub.service.gateway.PaymentGatewayRequest;
 import com.taskhub.service.gateway.PaymentGatewayResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -30,7 +34,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -43,14 +50,33 @@ public class PaymentServiceImpl implements PaymentService {
     private final UserRepository userRepository;
     private final PaymentGateway paymentGateway;
 
-    @Override
-    @Transactional
-    public PaymentResponse processCheckout(String customerEmail, PaymentCheckoutRequest request) {
+    @Value("${payhere.sandbox:true}")
+    private boolean payhereSandbox;
+
+    @Value("${payhere.merchant-id:}")
+    private String payhereMerchantId;
+
+    @Value("${payhere.merchant-secret:}")
+    private String payhereMerchantSecret;
+
+    @Value("${payhere.notify-url:http://localhost:8080/api/payments/payhere/notify}")
+    private String payhereNotifyUrl;
+
+    @Value("${payhere.return-url:http://localhost:5174/customer/payments}")
+    private String payhereReturnUrl;
+
+    @Value("${payhere.cancel-url:http://localhost:5174/customer/orders}")
+    private String payhereCancelUrl;
+
+    private record PayableOrderContext(User customer, Order order, Optional<Payment> existingPayment) {
+    }
+
+    private PayableOrderContext validatePayableOrder(Long orderId, String customerEmail) {
         User customer = userRepository.findByEmail(customerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found: " + customerEmail));
 
-        Order order = orderRepository.findById(request.getOrderId())
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + request.getOrderId()));
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
 
         if (!order.getCustomer().getId().equals(customer.getId())) {
             throw new AccessDeniedException("You can only pay for your own orders");
@@ -60,11 +86,21 @@ public class PaymentServiceImpl implements PaymentService {
             throw new InvalidOrderStatusException("Cannot pay for a CANCELLED order");
         }
 
-        // Check if order was already paid
         Optional<Payment> existingPaymentOpt = paymentRepository.findByOrderId(order.getId());
         if (existingPaymentOpt.isPresent() && existingPaymentOpt.get().getPaymentStatus() == PaymentStatus.PAID) {
             throw new IllegalStateException("Order '" + order.getOrderNumber() + "' is already paid");
         }
+
+        return new PayableOrderContext(customer, order, existingPaymentOpt);
+    }
+
+    @Override
+    @Transactional
+    public PaymentResponse processCheckout(String customerEmail, PaymentCheckoutRequest request) {
+        PayableOrderContext ctx = validatePayableOrder(request.getOrderId(), customerEmail);
+        User customer = ctx.customer();
+        Order order = ctx.order();
+        Optional<Payment> existingPaymentOpt = ctx.existingPayment();
 
         // Prepare request for Payment Gateway
         PaymentGatewayRequest gatewayRequest = PaymentGatewayRequest.builder()
@@ -106,6 +142,181 @@ public class PaymentServiceImpl implements PaymentService {
 
         Payment savedPayment = paymentRepository.save(payment);
         return mapToPaymentResponse(savedPayment);
+    }
+
+    @Override
+    @Transactional
+    public PayHereCheckoutInitResponse initPayHereCheckout(Long orderId, String customerEmail) {
+        PayableOrderContext ctx = validatePayableOrder(orderId, customerEmail);
+        User customer = ctx.customer();
+        Order order = ctx.order();
+
+        String formattedAmount = String.format(Locale.US, "%.2f", order.getPrice());
+        String currency = "LKR";
+        boolean isConfigured = payhereMerchantId != null && !payhereMerchantId.isBlank()
+                && payhereMerchantSecret != null && !payhereMerchantSecret.isBlank();
+
+        if (!isConfigured) {
+            return PayHereCheckoutInitResponse.builder()
+                    .configured(false)
+                    .sandbox(payhereSandbox)
+                    .orderId(order.getOrderNumber())
+                    .items(order.getService().getTitle())
+                    .currency(currency)
+                    .amount(formattedAmount)
+                    .build();
+        }
+
+        Payment payment = ctx.existingPayment().orElseGet(() -> Payment.builder()
+                .order(order)
+                .customer(customer)
+                .amount(order.getPrice())
+                .currency(currency)
+                .paymentMethod(PaymentMethod.PAYHERE_SANDBOX)
+                .build());
+
+        if (payment.getTransactionId() == null || payment.getTransactionId().isBlank()) {
+            payment.setTransactionId("ph_pending_" + order.getOrderNumber());
+        }
+        payment.setPaymentMethod(PaymentMethod.PAYHERE_SANDBOX);
+        payment.setPaymentStatus(PaymentStatus.PENDING);
+        paymentRepository.save(payment);
+
+        String hash = PayHereHashUtil.generateCheckoutHash(
+                payhereMerchantId.trim(),
+                order.getOrderNumber(),
+                formattedAmount,
+                currency,
+                payhereMerchantSecret.trim()
+        );
+
+        String[] nameParts = customer.getFullName().trim().split("\\s+", 2);
+        String firstName = nameParts.length > 0 ? nameParts[0] : "Customer";
+        String lastName = nameParts.length > 1 ? nameParts[1] : "User";
+
+        return PayHereCheckoutInitResponse.builder()
+                .configured(true)
+                .sandbox(payhereSandbox)
+                .merchantId(payhereMerchantId.trim())
+                .returnUrl(payhereReturnUrl)
+                .cancelUrl(payhereCancelUrl)
+                .notifyUrl(payhereNotifyUrl)
+                .orderId(order.getOrderNumber())
+                .items(order.getService().getTitle())
+                .currency(currency)
+                .amount(formattedAmount)
+                .hash(hash)
+                .firstName(firstName)
+                .lastName(lastName)
+                .email(customer.getEmail())
+                .phone(customer.getPhoneNumber() != null && !customer.getPhoneNumber().isBlank()
+                        ? customer.getPhoneNumber() : "0771234567")
+                .address("No. 1, Galle Road")
+                .city("Colombo")
+                .country("Sri Lanka")
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void handlePayHereNotification(Map<String, String> params) {
+        String merchantId = params.get("merchant_id");
+        String orderNumber = params.get("order_id");
+        String payhereAmount = params.get("payhere_amount");
+        String payhereCurrency = params.get("payhere_currency");
+        String statusCode = params.get("status_code");
+        String md5sig = params.get("md5sig");
+        String paymentId = params.get("payment_id");
+        String statusMessage = params.get("status_message");
+
+        if (payhereMerchantId == null || !payhereMerchantId.trim().equals(merchantId)) {
+            throw new IllegalArgumentException("Invalid PayHere merchant ID");
+        }
+
+        boolean validSig = PayHereHashUtil.verifyNotifySignature(
+                merchantId,
+                orderNumber,
+                payhereAmount,
+                payhereCurrency,
+                statusCode,
+                payhereMerchantSecret.trim(),
+                md5sig
+        );
+        if (!validSig) {
+            throw new SecurityException("Invalid PayHere md5sig signature");
+        }
+
+        Order order = orderRepository.findByOrderNumber(orderNumber)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found for PayHere order_id: " + orderNumber));
+
+        Payment payment = paymentRepository.findByOrderId(order.getId()).orElseGet(() -> Payment.builder()
+                .order(order)
+                .customer(order.getCustomer())
+                .amount(order.getPrice())
+                .currency(payhereCurrency != null ? payhereCurrency : "LKR")
+                .paymentMethod(PaymentMethod.PAYHERE_SANDBOX)
+                .build());
+
+        payment.setPaymentMethod(PaymentMethod.PAYHERE_SANDBOX);
+        if (paymentId != null && !paymentId.isBlank()) {
+            payment.setTransactionId("ph_" + paymentId);
+        }
+        payment.setGatewayResponse("{\"gateway\":\"PAYHERE\",\"status_code\":\"" + statusCode + "\",\"message\":\"" + statusMessage + "\"}");
+
+        if ("2".equals(statusCode)) {
+            payment.setPaymentStatus(PaymentStatus.PAID);
+            payment.setPaidAt(LocalDateTime.now());
+            payment.setFailureReason(null);
+        } else {
+            payment.setPaymentStatus(PaymentStatus.FAILED);
+            payment.setFailureReason(statusMessage != null ? statusMessage : "PayHere payment status code: " + statusCode);
+        }
+
+        paymentRepository.save(payment);
+        log.info("Processed PayHere notification for order '{}' with status_code={}", orderNumber, statusCode);
+    }
+
+    @Override
+    @Transactional
+    public PaymentResponse confirmPayHereSandboxPayment(Long orderId, String customerEmail) {
+        if (!payhereSandbox) {
+            throw new IllegalStateException("Direct sandbox confirmation is disabled outside sandbox mode");
+        }
+
+        User customer = userRepository.findByEmail(customerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found: " + customerEmail));
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+
+        if (!order.getCustomer().getId().equals(customer.getId())) {
+            throw new AccessDeniedException("You can only confirm payments for your own orders");
+        }
+
+        Optional<Payment> existingPaymentOpt = paymentRepository.findByOrderId(order.getId());
+        if (existingPaymentOpt.isPresent() && existingPaymentOpt.get().getPaymentStatus() == PaymentStatus.PAID) {
+            return mapToPaymentResponse(existingPaymentOpt.get());
+        }
+
+        Payment payment = existingPaymentOpt.orElseGet(() -> Payment.builder()
+                .order(order)
+                .customer(customer)
+                .amount(order.getPrice())
+                .currency("LKR")
+                .paymentMethod(PaymentMethod.PAYHERE_SANDBOX)
+                .build());
+
+        payment.setPaymentMethod(PaymentMethod.PAYHERE_SANDBOX);
+        if (payment.getTransactionId() == null || payment.getTransactionId().startsWith("ph_pending_")) {
+            payment.setTransactionId("ph_sb_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+        }
+        payment.setPaymentStatus(PaymentStatus.PAID);
+        payment.setPaidAt(LocalDateTime.now());
+        payment.setFailureReason(null);
+        payment.setGatewayResponse("{\"gateway\":\"PAYHERE_SANDBOX\",\"status\":\"COMPLETED_CALLBACK\"}");
+
+        Payment saved = paymentRepository.save(payment);
+        return mapToPaymentResponse(saved);
     }
 
     @Override
