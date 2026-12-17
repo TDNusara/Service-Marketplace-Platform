@@ -22,6 +22,7 @@ import { OrderDetailsPage } from './pages/customer/OrderDetailsPage';
 
 // Worker pages
 import { WorkerDashboardPage } from './pages/worker/WorkerDashboardPage';
+import { WorkerAssignmentsPage } from './pages/worker/WorkerAssignmentsPage';
 import { WorkerProfilePage } from './pages/worker/WorkerProfilePage';
 import { WorkerServicesPage } from './pages/worker/WorkerServicesPage';
 
@@ -62,7 +63,7 @@ export const App: React.FC = () => {
               <Route element={<ProtectedRoute allowedRoles={['WORKER']} />}>
                 <Route element={<DashboardLayout />}>
                   <Route path="/worker/dashboard" element={<WorkerDashboardPage />} />
-                  <Route path="/worker/assignments" element={<WorkerDashboardPage />} />
+                  <Route path="/worker/assignments" element={<WorkerAssignmentsPage />} />
                   <Route path="/worker/profile" element={<WorkerProfilePage />} />
                   <Route path="/worker/services" element={<WorkerServicesPage />} />
                 </Route>
