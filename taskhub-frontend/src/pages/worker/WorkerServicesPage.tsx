@@ -3,7 +3,8 @@ import { workerService } from '../../services/workerService';
 import { catalogService } from '../../services/catalogService';
 import { WorkerService as WS, Service } from '../../types';
 import { formatCurrency } from '../../utils/currency';
-import { Plus, Trash2, CheckCircle2, Hammer } from 'lucide-react';
+import { ActionDialogConfig, ActionDialogModal } from '../../components/ActionDialogModal';
+import { Plus, Trash2, CheckCircle2, Hammer, AlertCircle } from 'lucide-react';
 
 export const WorkerServicesPage: React.FC = () => {
   const [myServices, setMyServices] = useState<WS[]>([]);
@@ -12,6 +13,8 @@ export const WorkerServicesPage: React.FC = () => {
   const [customPrice, setCustomPrice] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [dialogConfig, setDialogConfig] = useState<ActionDialogConfig | null>(null);
 
   const loadData = async () => {
     try {
@@ -33,6 +36,7 @@ export const WorkerServicesPage: React.FC = () => {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedServiceId) return;
+    setError(null);
 
     try {
       const res = await workerService.addMyService({
@@ -47,18 +51,27 @@ export const WorkerServicesPage: React.FC = () => {
         loadData();
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to add service');
+      setError(err.response?.data?.message || 'Failed to add service');
     }
   };
 
-  const handleRemove = async (serviceId: number) => {
-    if (!window.confirm('Remove this service from your profile?')) return;
-    try {
-      await workerService.removeMyService(serviceId);
-      loadData();
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to remove service');
-    }
+  const handleRemove = (serviceId: number) => {
+    setDialogConfig({
+      mode: 'confirm',
+      title: 'Remove Service Offering',
+      description: 'Are you sure you want to remove this service from your profile?',
+      confirmLabel: 'Remove Service',
+      variant: 'danger',
+      onConfirm: async () => {
+        setError(null);
+        try {
+          await workerService.removeMyService(serviceId);
+          loadData();
+        } catch (err: any) {
+          setError(err.response?.data?.message || 'Failed to remove service');
+        }
+      },
+    });
   };
 
   return (
@@ -74,6 +87,13 @@ export const WorkerServicesPage: React.FC = () => {
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           <span>{message}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -168,6 +188,8 @@ export const WorkerServicesPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <ActionDialogModal config={dialogConfig} onClose={() => setDialogConfig(null)} />
     </div>
   );
 };
