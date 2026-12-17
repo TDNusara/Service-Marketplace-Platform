@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { workerService } from '../../services/workerService';
 import { catalogService } from '../../services/catalogService';
 import { orderService } from '../../services/orderService';
@@ -19,8 +20,36 @@ import {
   Banknote
 } from 'lucide-react';
 
+type AdminTab = 'WORKERS' | 'CATEGORIES' | 'SERVICES' | 'ORDERS' | 'PAYMENTS';
+
+const PATH_TO_TAB: Record<string, AdminTab> = {
+  '/admin/dashboard': 'WORKERS',
+  '/admin/workers': 'WORKERS',
+  '/admin/categories': 'CATEGORIES',
+  '/admin/services': 'SERVICES',
+  '/admin/orders': 'ORDERS',
+  '/admin/payments': 'PAYMENTS',
+};
+
+const TAB_TO_PATH: Record<AdminTab, string> = {
+  WORKERS: '/admin/workers',
+  CATEGORIES: '/admin/categories',
+  SERVICES: '/admin/services',
+  ORDERS: '/admin/orders',
+  PAYMENTS: '/admin/payments',
+};
+
 export const AdminDashboardPage: React.FC = () => {
-  const [tab, setTab] = useState<'WORKERS' | 'CATEGORIES' | 'SERVICES' | 'ORDERS' | 'PAYMENTS'>('WORKERS');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<AdminTab>(PATH_TO_TAB[location.pathname] || 'WORKERS');
+
+  useEffect(() => {
+    const nextTab = PATH_TO_TAB[location.pathname];
+    if (nextTab) {
+      setTab(nextTab);
+    }
+  }, [location.pathname]);
 
   const [workers, setWorkers] = useState<WorkerProfile[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -195,7 +224,11 @@ export const AdminDashboardPage: React.FC = () => {
           return (
             <button
               key={t.key}
-              onClick={() => setTab(t.key as any)}
+              onClick={() => {
+                const next = t.key as AdminTab;
+                setTab(next);
+                navigate(TAB_TO_PATH[next]);
+              }}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                 tab === t.key
                   ? 'bg-blue-600 text-white shadow-sm'
