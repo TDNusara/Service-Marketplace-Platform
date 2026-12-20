@@ -190,9 +190,11 @@ public class PaymentServiceImpl implements PaymentService {
                 payhereMerchantSecret.trim()
         );
 
-        String[] nameParts = customer.getFullName().trim().split("\\s+", 2);
-        String firstName = nameParts.length > 0 ? nameParts[0] : "Customer";
-        String lastName = nameParts.length > 1 ? nameParts[1] : "User";
+        String[] nameParts = sanitizePayHereText(customer.getFullName(), "Customer User").split("\\s+", 2);
+        String firstName = nameParts.length > 0 && !nameParts[0].isBlank() ? nameParts[0] : "Customer";
+        String lastName = nameParts.length > 1 && !nameParts[1].isBlank() ? nameParts[1] : "User";
+        String safeItems = sanitizePayHereText(order.getService().getTitle(), "TaskHub Service");
+        String safePhone = sanitizePhone(customer.getPhoneNumber());
 
         return PayHereCheckoutInitResponse.builder()
                 .configured(true)
@@ -202,19 +204,46 @@ public class PaymentServiceImpl implements PaymentService {
                 .cancelUrl(payhereCancelUrl)
                 .notifyUrl(payhereNotifyUrl)
                 .orderId(order.getOrderNumber())
-                .items(order.getService().getTitle())
+                .items(safeItems)
                 .currency(currency)
                 .amount(formattedAmount)
                 .hash(hash)
                 .firstName(firstName)
                 .lastName(lastName)
-                .email(customer.getEmail())
-                .phone(customer.getPhoneNumber() != null && !customer.getPhoneNumber().isBlank()
-                        ? customer.getPhoneNumber() : "0771234567")
+                .email(customer.getEmail().trim())
+                .phone(safePhone)
                 .address("No. 1, Galle Road")
                 .city("Colombo")
                 .country("Sri Lanka")
+                .deliveryAddress("No. 1, Galle Road")
+                .deliveryCity("Colombo")
+                .deliveryCountry("Sri Lanka")
+                .custom1(String.valueOf(order.getId()))
+                .custom2("TASKHUB_LKR")
                 .build();
+    }
+
+    private String sanitizePayHereText(String value, String fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        // Strip script/HTML tags and unsupported emojis/non-ASCII symbols per PayHere error handling guidelines
+        String cleaned = value
+                .replaceAll("<[^>]*>", " ")
+                .replaceAll("[^\\p{L}\\p{N}\\p{P}\\p{Z}]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return cleaned.isBlank() ? fallback : cleaned;
+    }
+
+    private String sanitizePhone(String phone) {
+        if (phone != null) {
+            String digits = phone.replaceAll("[^0-9+]", "");
+            if (digits.length() >= 9) {
+                return digits;
+            }
+        }
+        return "0771234567";
     }
 
     @Override
@@ -228,6 +257,8 @@ public class PaymentServiceImpl implements PaymentService {
         String md5sig = params.get("md5sig");
         String paymentId = params.get("payment_id");
         String statusMessage = params.get("status_message");
+        String method = params.get("method");
+        String cardNo = params.get("card_no");
 
         if (payhereMerchantId == null || !payhereMerchantId.trim().equals(merchantId)) {
             throw new IllegalArgumentException("Invalid PayHere merchant ID");
@@ -261,19 +292,43 @@ public class PaymentServiceImpl implements PaymentService {
         if (paymentId != null && !paymentId.isBlank()) {
             payment.setTransactionId("ph_" + paymentId);
         }
-        payment.setGatewayResponse("{\"gateway\":\"PAYHERE\",\"status_code\":\"" + statusCode + "\",\"message\":\"" + statusMessage + "\"}");
+        payment.setGatewayResponse(String.format(
+                "{\"gateway\":\"PAYHERE\",\"status_code\":\"%s\",\"method\":\"%s\",\"card_no\":\"%s\",\"message\":\"%s\"}",
+                statusCode != null ? statusCode : "",
+                method != null ? method : "",
+                cardNo != null ? cardNo : "",
+                statusMessage != null ? statusMessage.replace("\"", "'") : ""
+        ));
 
-        if ("2".equals(statusCode)) {
-            payment.setPaymentStatus(PaymentStatus.PAID);
-            payment.setPaidAt(LocalDateTime.now());
-            payment.setFailureReason(null);
-        } else {
-            payment.setPaymentStatus(PaymentStatus.FAILED);
-            payment.setFailureReason(statusMessage != null ? statusMessage : "PayHere payment status code: " + statusCode);
+        switch (statusCode != null ? statusCode : "") {
+            case "2" -> {
+                payment.setPaymentStatus(PaymentStatus.PAID);
+                payment.setPaidAt(LocalDateTime.now());
+                payment.setFailureReason(null);
+            }
+            case "0" -> {
+                payment.setPaymentStatus(PaymentStatus.PENDING);
+                payment.setFailureReason(null);
+            }
+            case "-1" -> {
+                payment.setPaymentStatus(PaymentStatus.FAILED);
+                payment.setFailureReason(statusMessage != null && !statusMessage.isBlank()
+                        ? statusMessage : "Payment canceled by customer");
+            }
+            case "-3" -> {
+                payment.setPaymentStatus(PaymentStatus.FAILED);
+                payment.setFailureReason(statusMessage != null && !statusMessage.isBlank()
+                        ? "Chargedback: " + statusMessage : "Payment charged back");
+            }
+            default -> {
+                payment.setPaymentStatus(PaymentStatus.FAILED);
+                payment.setFailureReason(statusMessage != null && !statusMessage.isBlank()
+                        ? statusMessage : "PayHere payment status code: " + statusCode);
+            }
         }
 
         paymentRepository.save(payment);
-        log.info("Processed PayHere notification for order '{}' with status_code={}", orderNumber, statusCode);
+        log.info("Processed PayHere notification for order '{}' (method={}, status_code={})", orderNumber, method, statusCode);
     }
 
     @Override
