@@ -209,6 +209,11 @@ export interface PayHereCheckoutInit {
   address?: string;
   city?: string;
   country?: string;
+  deliveryAddress?: string;
+  deliveryCity?: string;
+  deliveryCountry?: string;
+  custom1?: string;
+  custom2?: string;
 }
 
 export interface RevisionRequest {
