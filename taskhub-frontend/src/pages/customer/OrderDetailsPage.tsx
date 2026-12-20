@@ -8,6 +8,7 @@ import { reviewService } from '../../services/reviewService';
 import { OrderDetails, OrderFile, Revision, Payment } from '../../types';
 import { formatCurrency } from '../../utils/currency';
 import { ActionDialogConfig, ActionDialogModal } from '../../components/ActionDialogModal';
+import { CardPaymentForm, CardPaymentValues } from '../../components/CardPaymentForm';
 import {
   Clock,
   CheckCircle,
@@ -37,11 +38,8 @@ export const OrderDetailsPage: React.FC = () => {
 
   // Modal states
   const [showPayModal, setShowPayModal] = useState(false);
-  const [paymentGatewayMode, setPaymentGatewayMode] = useState<'PAYHERE' | 'SANDBOX_CARD'>('PAYHERE');
-  const [testCardNumber, setTestCardNumber] = useState('4242424242424242');
   const [isPaying, setIsPaying] = useState(false);
   const [payModalError, setPayModalError] = useState<string | null>(null);
-  const [payHereNeedsConfig, setPayHereNeedsConfig] = useState(false);
   const [dialogConfig, setDialogConfig] = useState<ActionDialogConfig | null>(null);
   const [showRevisionModal, setShowRevisionModal] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -100,14 +98,18 @@ export const OrderDetailsPage: React.FC = () => {
   const { order, statusHistory } = details;
 
   // Handle Built-in Sandbox Card Payment
-  const handleCardSandboxPayment = async () => {
+  const handleCardSandboxPayment = async (values: CardPaymentValues) => {
     setPayModalError(null);
     setIsPaying(true);
     try {
       const res = await paymentService.checkout({
         orderId: order.id,
-        paymentMethod: 'CREDIT_CARD',
-        cardNumber: testCardNumber.replace(/\s+/g, ''),
+        paymentMethod: values.paymentMethod,
+        cardNumber: values.cardNumber,
+        cardHolderName: values.cardHolderName,
+        expiryMonth: values.expiryMonth,
+        expiryYear: values.expiryYear,
+        cvv: values.cvv,
       });
       if (res.success && res.data?.paymentStatus === 'PAID') {
         setShowPayModal(false);
@@ -118,73 +120,6 @@ export const OrderDetailsPage: React.FC = () => {
     } catch (err: any) {
       setPayModalError(err.response?.data?.message || 'Payment failed');
     } finally {
-      setIsPaying(false);
-    }
-  };
-
-  // Handle Official PayHere Sandbox Checkout
-  const handlePayHerePayment = async () => {
-    setPayModalError(null);
-    setPayHereNeedsConfig(false);
-    setIsPaying(true);
-
-    try {
-      const initRes = await paymentService.initPayHere(order.id);
-      const cfg = initRes.data;
-
-      if (!cfg.configured) {
-        setPayHereNeedsConfig(true);
-        setIsPaying(false);
-        return;
-      }
-
-      if (!window.payhere) {
-        setPayModalError('PayHere SDK script failed to load. Check your internet connection and refresh.');
-        setIsPaying(false);
-        return;
-      }
-
-      window.payhere.onCompleted = async () => {
-        try {
-          await paymentService.confirmPayHereSandbox(order.id);
-          await loadData();
-        } catch (err: any) {
-          setActionError(err.response?.data?.message || 'PayHere payment succeeded, but confirmation failed.');
-        }
-      };
-
-      window.payhere.onDismissed = () => {
-        setActionError('PayHere checkout popup was closed before completing payment.');
-      };
-
-      window.payhere.onError = (errorMsg: string) => {
-        setActionError(`PayHere error: ${errorMsg}`);
-      };
-
-      setShowPayModal(false);
-      setIsPaying(false);
-
-      window.payhere.startPayment({
-        sandbox: cfg.sandbox,
-        merchant_id: cfg.merchantId || '',
-        return_url: cfg.returnUrl || window.location.href,
-        cancel_url: cfg.cancelUrl || window.location.href,
-        notify_url: cfg.notifyUrl || '',
-        order_id: cfg.orderId,
-        items: cfg.items,
-        amount: cfg.amount,
-        currency: cfg.currency,
-        hash: cfg.hash || '',
-        first_name: cfg.firstName || 'Customer',
-        last_name: cfg.lastName || 'User',
-        email: cfg.email || '',
-        phone: cfg.phone || '0771234567',
-        address: cfg.address || 'Colombo',
-        city: cfg.city || 'Colombo',
-        country: cfg.country || 'Sri Lanka',
-      });
-    } catch (err: any) {
-      setPayModalError(err.response?.data?.message || 'Failed to initialize PayHere Sandbox checkout.');
       setIsPaying(false);
     }
   };
@@ -580,7 +515,7 @@ export const OrderDetailsPage: React.FC = () => {
       {/* Pay Modal */}
       {showPayModal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full space-y-5">
+          <div className="bg-white rounded-3xl p-6 sm:p-7 max-w-lg w-full max-h-[92vh] overflow-y-auto space-y-5 shadow-2xl">
             <div className="flex justify-between items-center">
               <h3 className="font-bold text-gray-900 text-lg">Checkout Order</h3>
               <button
@@ -588,7 +523,6 @@ export const OrderDetailsPage: React.FC = () => {
                 onClick={() => {
                   setShowPayModal(false);
                   setPayModalError(null);
-                  setPayHereNeedsConfig(false);
                 }}
               >
                 <XCircle className="w-5 h-5 text-gray-400" />
@@ -600,39 +534,6 @@ export const OrderDetailsPage: React.FC = () => {
               <span className="text-lg font-extrabold text-gray-900">{formatCurrency(order.price)}</span>
             </div>
 
-            {/* Payment Method Tabs */}
-            <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setPaymentGatewayMode('PAYHERE');
-                  setPayModalError(null);
-                }}
-                className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                  paymentGatewayMode === 'PAYHERE'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                PayHere Sandbox (LKR)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPaymentGatewayMode('SANDBOX_CARD');
-                  setPayModalError(null);
-                  setPayHereNeedsConfig(false);
-                }}
-                className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                  paymentGatewayMode === 'SANDBOX_CARD'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Test Card Sandbox
-              </button>
-            </div>
-
             {payModalError && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -640,64 +541,12 @@ export const OrderDetailsPage: React.FC = () => {
               </div>
             )}
 
-            {paymentGatewayMode === 'PAYHERE' ? (
-              <div className="space-y-4">
-                <p className="text-xs text-gray-600 leading-relaxed">
-                  Pay securely in Sri Lankan Rupees (<strong>LKR</strong>) using the official{' '}
-                  <strong>PayHere Sandbox</strong> checkout modal (Visa, MasterCard, eZ Cash, Genie, Frimi test options).
-                </p>
-
-                {payHereNeedsConfig && (
-                  <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1.5">
-                    <p className="font-bold">PayHere Sandbox credentials not set yet</p>
-                    <p>
-                      Add your Sandbox Merchant ID &amp; Secret from{' '}
-                      <span className="font-mono font-semibold">sandbox.payhere.lk</span> to{' '}
-                      <span className="font-mono">payhere.merchant-id</span> and{' '}
-                      <span className="font-mono">payhere.merchant-secret</span> in{' '}
-                      <span className="font-mono">application.properties</span> (or use the{' '}
-                      <strong>Test Card Sandbox</strong> tab right now).
-                    </p>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  disabled={isPaying}
-                  onClick={handlePayHerePayment}
-                  className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-md disabled:opacity-50"
-                >
-                  {isPaying ? 'Opening PayHere Sandbox...' : `Pay with PayHere Sandbox (${formatCurrency(order.price)})`}
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
-                    Sandbox Test Card Number
-                  </label>
-                  <input
-                    type="text"
-                    value={testCardNumber}
-                    onChange={(e) => setTestCardNumber(e.target.value)}
-                    placeholder="4242424242424242"
-                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  <p className="text-[11px] text-gray-500 mt-1">
-                    Use <span className="font-mono">4242...4242</span> for success, or any number ending in{' '}
-                    <span className="font-mono">0000</span> to simulate decline.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={isPaying}
-                  onClick={handleCardSandboxPayment}
-                  className="w-full py-3 bg-emerald-600 text-white rounded-xl font-bold text-sm hover:bg-emerald-700 shadow-md disabled:opacity-50"
-                >
-                  {isPaying ? 'Processing...' : `Confirm Test Payment (${formatCurrency(order.price)})`}
-                </button>
-              </div>
-            )}
+            <CardPaymentForm
+              amount={order.price}
+              defaultHolderName={user?.fullName || order.customerName}
+              isSubmitting={isPaying}
+              onSubmit={handleCardSandboxPayment}
+            />
           </div>
         </div>
       )}
