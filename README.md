@@ -8,7 +8,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38bdf8.svg)](https://tailwindcss.com/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ed.svg)](https://www.docker.com/)
 
-TaskHub is a production-style full-stack digital service marketplace connecting **Customers**, **Workers**, and **Administrators**. Customers can browse services, place orders, upload requirements, review deliverables, request revisions, and issue sandbox payments. Workers manage skills, service pricing, and deliver completed work. Administrators govern worker verification, service categories, order assignments, and financial refunds.
+TaskHub is a production-style full-stack digital service marketplace connecting **Customers**, **Workers**, and **Administrators**. Customers can browse services, place orders, upload requirements, review deliverables, request revisions, and complete online card payments. Workers manage skills, service pricing, and deliver completed work. Administrators govern worker verification, service categories, order assignments, and financial refunds.
 
 ---
 
@@ -178,7 +178,7 @@ The system automatically initializes default accounts for testing:
 | Role | Email | Password | Pre-configured Capabilities |
 | :--- | :--- | :--- | :--- |
 | **System Admin** | `admin@taskhub.com` | `Admin@123` | Full console, worker approvals, category & service management, refund processor |
-| **Customer Demo** | `alice@example.com` | `Password@123` | Browse catalog, create orders, test sandbox checkout, upload requirements, review work |
+| **Customer Demo** | `alice@example.com` | `Password@123` | Browse catalog, create orders, complete card checkout, upload requirements, review work |
 | **Worker Demo** | `david@example.com` | `Password@123` | View assigned orders, submit deliverables, update skills, set custom service pricing |
 
 ---
@@ -203,7 +203,7 @@ http://localhost:8080/swagger-ui.html
 - `PUT /api/orders/{id}/approve` — Customer approves work (transitions to `COMPLETED`)
 - `POST /api/orders/{id}/files` — Upload requirement files or deliverables
 - `POST /api/orders/{id}/revisions` — Customer requests iteration/revision
-- `POST /api/payments/checkout` — Sandbox payment checkout
+- `POST /api/payments/checkout` — Process order card checkout
 - `POST /api/reviews` — Customer submits rating (1-5) and review
 
 ---
