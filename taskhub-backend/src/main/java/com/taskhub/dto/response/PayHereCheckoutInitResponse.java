@@ -28,4 +28,9 @@ public class PayHereCheckoutInitResponse {
     private String address;
     private String city;
     private String country;
+    private String deliveryAddress;
+    private String deliveryCity;
+    private String deliveryCountry;
+    private String custom1;
+    private String custom2;
 }
